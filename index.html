@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEWI ベッド台数比較シミュレーター</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #F5F5F5; padding: 20px; color: #1a1a1a; }
+.container { max-width: 960px; margin: 0 auto; }
+.header { background: #1F4E79; color: white; border-radius: 12px; padding: 20px 24px; margin-bottom: 20px; }
+.header h1 { font-size: 19px; font-weight: 600; margin-bottom: 4px; }
+.header p { font-size: 13px; opacity: 0.8; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card.bed2 { border-top: 4px solid #2E75B6; }
+.card.bed3 { border-top: 4px solid #D97706; }
+.card h2 { font-size: 15px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.badge-blue { background: #DBEAFE; color: #1E40AF; }
+.badge-orange { background: #FEF3C7; color: #92400E; }
+.slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sl-label { font-size: 12px; color: #555; flex: 0 0 120px; }
+.sl-val { font-size: 12px; font-weight: 600; min-width: 75px; text-align: right; }
+input[type=range] { flex: 1; accent-color: #1F4E79; }
+.result-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-top: 14px; }
+.result-card { background: #F9FAFB; border-radius: 8px; padding: 10px 12px; }
+.result-card .rlabel { font-size: 11px; color: #888; margin-bottom: 3px; }
+.result-card .rval { font-size: 17px; font-weight: 700; }
+.positive { color: #065F46; }
+.negative { color: #991B1B; }
+.neutral { color: #1a1a1a; }
+
+/* 比較セクション */
+.compare-section { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+.compare-section h2 { font-size: 15px; font-weight: 700; margin-bottom: 16px; color: #1F4E79; }
+.compare-bar-wrap { margin-bottom: 20px; }
+.compare-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.compare-label { font-size: 13px; color: #555; flex: 0 0 120px; }
+.bar-track { flex: 1; height: 28px; background: #F3F4F6; border-radius: 6px; overflow: hidden; position: relative; }
+.bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 10px; font-size: 12px; font-weight: 700; color: white; transition: width 0.4s ease; white-space: nowrap; min-width: 60px; }
+.compare-val { font-size: 13px; font-weight: 700; min-width: 90px; text-align: right; }
+
+/* 月別チャート */
+.chart-section { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+.chart-section h2 { font-size: 15px; font-weight: 700; margin-bottom: 16px; color: #1F4E79; }
+canvas { width: 100%; height: 280px; }
+
+/* 総合比較表 */
+.summary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.summary-table th { background: #1F4E79; color: white; padding: 8px 12px; text-align: center; }
+.summary-table td { padding: 8px 12px; border-bottom: 1px solid #F3F4F6; }
+.summary-table tr:nth-child(even) td { background: #F9FAFB; }
+.summary-table td:first-child { color: #555; }
+.summary-table td:not(:first-child) { text-align: center; font-weight: 500; }
+.highlight-row td { background: #FEF3C7 !important; font-weight: 700; }
+
+.insight { background: #EFF6FF; border-left: 4px solid #2E75B6; border-radius: 8px; padding: 14px 16px; font-size: 13px; color: #1E40AF; line-height: 1.7; }
+.insight strong { font-weight: 700; }
+
+@media (max-width: 640px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .result-grid { grid-template-columns: repeat(2,1fr); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>DEWI  ベッド台数比較シミュレーター　2台 vs 3台</h1>
+  <p>恵比寿・代官山エリア想定　業務委託モデル　¥15,000/90分　開業2年間の累計利益を比較</p>
+</div>
+
+<!-- 各モデル設定 -->
+<div class="grid2">
+  <div class="card bed2">
+    <h2>🛏️ 2台モデル <span class="badge badge-blue">省スペース・低リスク</span></h2>
+    <div class="slider-row"><span class="sl-label">家賃（相場下限）</span><input type="range" min="200000" max="400000" step="10000" value="270000" id="rent2"><span class="sl-val" id="rent2-out">¥270,000</span></div>
+    <div class="slider-row"><span class="sl-label">稼働率</span><input type="range" min="30" max="100" step="5" value="65" id="occ2"><span class="sl-val" id="occ2-out">65%</span></div>
+    <div class="slider-row"><span class="sl-label">回転数/日</span><input type="range" min="2" max="5" step="1" value="3" id="turns2"><span class="sl-val" id="turns2-out">3回/日</span></div>
+    <div class="slider-row"><span class="sl-label">業務委託報酬率</span><input type="range" min="35" max="60" step="5" value="50" id="comm2"><span class="sl-val" id="comm2-out">50%</span></div>
+    <div class="result-grid">
+      <div class="result-card"><div class="rlabel">月間売上</div><div class="rval neutral" id="rev2">¥0</div></div>
+      <div class="result-card"><div class="rlabel">月間利益</div><div class="rval" id="profit2">¥0</div></div>
+      <div class="result-card"><div class="rlabel">年間利益</div><div class="rval" id="yprofit2">¥0</div></div>
+      <div class="result-card"><div class="rlabel">損益分岐点稼働率</div><div class="rval neutral" id="be2">0%</div></div>
+    </div>
+  </div>
+
+  <div class="card bed3">
+    <h2>🛏️🛏️ 3台モデル <span class="badge badge-orange">高収益・高リスク</span></h2>
+    <div class="slider-row"><span class="sl-label">家賃（相場中間）</span><input type="range" min="300000" max="600000" step="10000" value="380000" id="rent3"><span class="sl-val" id="rent3-out">¥380,000</span></div>
+    <div class="slider-row"><span class="sl-label">稼働率</span><input type="range" min="30" max="100" step="5" value="65" id="occ3"><span class="sl-val" id="occ3-out">65%</span></div>
+    <div class="slider-row"><span class="sl-label">回転数/日</span><input type="range" min="2" max="5" step="1" value="3" id="turns3"><span class="sl-val" id="turns3-out">3回/日</span></div>
+    <div class="slider-row"><span class="sl-label">業務委託報酬率</span><input type="range" min="35" max="60" step="5" value="50" id="comm3"><span class="sl-val" id="comm3-out">50%</span></div>
+    <div class="result-grid">
+      <div class="result-card"><div class="rlabel">月間売上</div><div class="rval neutral" id="rev3">¥0</div></div>
+      <div class="result-card"><div class="rlabel">月間利益</div><div class="rval" id="profit3">¥0</div></div>
+      <div class="result-card"><div class="rlabel">年間利益</div><div class="rval" id="yprofit3">¥0</div></div>
+      <div class="result-card"><div class="rlabel">損益分岐点稼働率</div><div class="rval neutral" id="be3">0%</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2年間累計比較バー -->
+<div class="compare-section">
+  <h2>📊 2年間累計利益比較（稼働率別）</h2>
+  <div class="compare-bar-wrap" id="compare-bars"></div>
+
+  <!-- 総合比較表 -->
+  <table class="summary-table">
+    <thead>
+      <tr><th>項目</th><th>2台モデル</th><th>3台モデル</th><th>差額（3台−2台）</th></tr>
+    </thead>
+    <tbody id="summary-tbody"></tbody>
+  </table>
+</div>
+
+<!-- 月別累計利益チャート -->
+<div class="chart-section">
+  <h2>📈 月別累計利益の推移（2年間・現在の稼働率設定）</h2>
+  <canvas id="chart"></canvas>
+</div>
+
+<!-- インサイト -->
+<div class="insight" id="insight"></div>
+
+</div>
+
+<script>
+const PRICE = 15000;
+const DAYS = 26;
+const ADS = 100000;
+const MISC = 60000;
+
+function fmt(n) { return (n >= 0 ? '' : '-') + '¥' + Math.abs(Math.round(n)).toLocaleString('ja-JP'); }
+function fmtDiff(n) { return (n >= 0 ? '+' : '') + fmt(n); }
+
+function calcMonthlyProfit(beds, turns, occ, commRate, rent) {
+  const rev = PRICE * beds * turns * DAYS * occ;
+  const comm = rev * commRate;
+  return { rev, profit: rev - comm - rent - ADS - MISC };
+}
+
+function calcBE(beds, turns, commRate, rent) {
+  const fixed = rent + ADS + MISC;
+  const beRev = fixed / (1 - commRate);
+  const maxRev = PRICE * beds * turns * DAYS;
+  return Math.ceil((beRev / maxRev) * 100);
+}
+
+function getVals(n) {
+  return {
+    rent: +document.getElementById('rent'+n).value,
+    occ: +document.getElementById('occ'+n).value / 100,
+    turns: +document.getElementById('turns'+n).value,
+    comm: +document.getElementById('comm'+n).value / 100,
+  };
+}
+
+function updateOutputs(n, beds) {
+  const v = getVals(n);
+  document.getElementById('rent'+n+'-out').textContent = fmt(v.rent);
+  document.getElementById('occ'+n+'-out').textContent = Math.round(v.occ*100)+'%';
+  document.getElementById('turns'+n+'-out').textContent = v.turns+'回/日';
+  document.getElementById('comm'+n+'-out').textContent = Math.round(v.comm*100)+'%';
+
+  const { rev, profit } = calcMonthlyProfit(beds, v.turns, v.occ, v.comm, v.rent);
+  const yp = profit * 12;
+  const be = calcBE(beds, v.turns, v.comm, v.rent);
+
+  document.getElementById('rev'+n).textContent = fmt(rev);
+  const pEl = document.getElementById('profit'+n);
+  pEl.textContent = fmt(profit); pEl.className = 'rval ' + (profit>=0?'positive':'negative');
+  const ypEl = document.getElementById('yprofit'+n);
+  ypEl.textContent = fmt(yp); ypEl.className = 'rval ' + (yp>=0?'positive':'negative');
+  document.getElementById('be'+n).textContent = be + '%';
+}
+
+function renderCompare() {
+  const v2 = getVals(2), v3 = getVals(3);
+  const occs = [50, 65, 80, 100];
+  const maxBarVal = Math.max(
+    ...occs.map(o => Math.abs(calcMonthlyProfit(3, v3.turns, o/100, v3.comm, v3.rent).profit * 24))
+  );
+
+  const barsEl = document.getElementById('compare-bars');
+  barsEl.innerHTML = '';
+  occs.forEach(occ => {
+    const p2 = calcMonthlyProfit(2, v2.turns, occ/100, v2.comm, v2.rent).profit * 24;
+    const p3 = calcMonthlyProfit(3, v3.turns, occ/100, v3.comm, v3.rent).profit * 24;
+
+    const row2 = document.createElement('div');
+    row2.innerHTML = `
+      <div style="font-size:12px;font-weight:600;color:#555;margin-bottom:4px;">稼働率 ${occ}%</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+        <span style="font-size:12px;color:#2E75B6;flex:0 0 60px;">2台</span>
+        <div style="flex:1;height:22px;background:#F3F4F6;border-radius:5px;overflow:hidden;">
+          <div style="width:${Math.max(0,p2/maxBarVal*100)}%;height:100%;background:#2E75B6;border-radius:5px;display:flex;align-items:center;padding-left:8px;font-size:11px;font-weight:700;color:white;transition:width 0.4s;white-space:nowrap;">${p2>=0?fmt(p2):''}</div>
+        </div>
+        <span style="font-size:12px;font-weight:700;min-width:80px;text-align:right;color:${p2>=0?'#065F46':'#991B1B'}">${fmt(p2)}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <span style="font-size:12px;color:#D97706;flex:0 0 60px;">3台</span>
+        <div style="flex:1;height:22px;background:#F3F4F6;border-radius:5px;overflow:hidden;">
+          <div style="width:${Math.max(0,p3/maxBarVal*100)}%;height:100%;background:#D97706;border-radius:5px;display:flex;align-items:center;padding-left:8px;font-size:11px;font-weight:700;color:white;transition:width 0.4s;white-space:nowrap;">${p3>=0?fmt(p3):''}</div>
+        </div>
+        <span style="font-size:12px;font-weight:700;min-width:80px;text-align:right;color:${p3>=0?'#065F46':'#991B1B'}">${fmt(p3)}</span>
+      </div>
+    `;
+    barsEl.appendChild(row2);
+  });
+
+  // サマリーテーブル
+  const tbody = document.getElementById('summary-tbody');
+  tbody.innerHTML = '';
+  const rows = [
+    ['月間売上（稼働率65%）',
+      fmt(calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).rev),
+      fmt(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).rev),
+      fmtDiff(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).rev - calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).rev)
+    ],
+    ['月間利益（稼働率65%）',
+      fmt(calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit),
+      fmt(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit),
+      fmtDiff(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit - calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit)
+    ],
+    ['年間利益（稼働率65%）',
+      fmt(calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit*12),
+      fmt(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit*12),
+      fmtDiff((calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit - calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit)*12)
+    ],
+    ['2年間累計利益（稼働率65%）',
+      fmt(calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit*24),
+      fmt(calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit*24),
+      fmtDiff((calcMonthlyProfit(3,v3.turns,0.65,v3.comm,v3.rent).profit - calcMonthlyProfit(2,v2.turns,0.65,v2.comm,v2.rent).profit)*24)
+    ],
+    ['損益分岐点稼働率',
+      calcBE(2,v2.turns,v2.comm,v2.rent)+'%',
+      calcBE(3,v3.turns,v3.comm,v3.rent)+'%',
+      '2台の方が' + (calcBE(3,v3.turns,v3.comm,v3.rent) - calcBE(2,v2.turns,v2.comm,v2.rent)) + 'pt低い'
+    ],
+    ['月間家賃', fmt(v2.rent), fmt(v3.rent), fmtDiff(v3.rent - v2.rent)],
+    ['初期投資（内装目安）', '約150〜200万円', '約250〜350万円', '約+100〜150万円'],
+  ];
+
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    if (i === 3) tr.className = 'highlight-row';
+    r.forEach((v, j) => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      if (j > 0 && v.includes('-¥')) td.style.color = '#991B1B';
+      if (j > 0 && v.includes('+¥') && v !== '+¥0') td.style.color = '#065F46';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function renderChart() {
+  const v2 = getVals(2), v3 = getVals(3);
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio || 900;
+  canvas.height = 280 * (window.devicePixelRatio || 1);
+  ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+  const W = canvas.width / (window.devicePixelRatio || 1);
+  const H = 280;
+  ctx.clearRect(0, 0, W, H);
+
+  const MONTHS = 24;
+  const p2m = calcMonthlyProfit(2, v2.turns, v2.occ, v2.comm, v2.rent).profit;
+  const p3m = calcMonthlyProfit(3, v3.turns, v3.occ, v3.comm, v3.rent).profit;
+
+  const data2 = Array.from({length: MONTHS}, (_, i) => p2m * (i+1));
+  const data3 = Array.from({length: MONTHS}, (_, i) => p3m * (i+1));
+
+  const allVals = [...data2, ...data3, 0];
+  const minV = Math.min(...allVals);
+  const maxV = Math.max(...allVals);
+  const pad = { top: 30, right: 20, bottom: 40, left: 80 };
+  const cW = W - pad.left - pad.right;
+  const cH = H - pad.top - pad.bottom;
+
+  function toX(i) { return pad.left + (i / (MONTHS-1)) * cW; }
+  function toY(v) { return pad.top + cH - ((v - minV) / (maxV - minV || 1)) * cH; }
+
+  // グリッド
+  ctx.strokeStyle = '#E5E7EB'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (cH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cW, y); ctx.stroke();
+    const val = maxV - (maxV - minV) / 4 * i;
+    ctx.fillStyle = '#888'; ctx.font = '11px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(fmt(val), pad.left - 6, y + 4);
+  }
+
+  // ゼロライン
+  if (minV < 0 && maxV > 0) {
+    const y0 = toY(0);
+    ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 1.5; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(pad.left, y0); ctx.lineTo(pad.left + cW, y0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#9CA3AF'; ctx.textAlign = 'right';
+    ctx.fillText('¥0', pad.left - 6, y0 + 4);
+  }
+
+  // X軸ラベル
+  ctx.fillStyle = '#888'; ctx.font = '11px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  [1, 6, 12, 18, 24].forEach(m => {
+    const x = toX(m-1);
+    ctx.fillText(m + 'ヶ月', x, H - 8);
+    ctx.strokeStyle = '#E5E7EB'; ctx.lineWidth = 1; ctx.setLineDash([2,2]);
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + cH); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // 折れ線：2台
+  ctx.strokeStyle = '#2E75B6'; ctx.lineWidth = 2.5; ctx.setLineDash([]);
+  ctx.beginPath();
+  data2.forEach((v, i) => { i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)); });
+  ctx.stroke();
+
+  // 折れ線：3台
+  ctx.strokeStyle = '#D97706'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  data3.forEach((v, i) => { i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)); });
+  ctx.stroke();
+
+  // 終点ラベル
+  ctx.font = 'bold 12px -apple-system, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#2E75B6';
+  ctx.fillText('2台: ' + fmt(data2[23]), toX(23) - 60, toY(data2[23]) - 10);
+  ctx.fillStyle = '#D97706';
+  ctx.fillText('3台: ' + fmt(data3[23]), toX(23) - 60, toY(data3[23]) + 18);
+
+  // 凡例
+  ctx.fillStyle = '#2E75B6'; ctx.fillRect(pad.left, 8, 20, 4);
+  ctx.fillStyle = '#333'; ctx.font = '12px -apple-system, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('2台モデル', pad.left + 24, 16);
+  ctx.fillStyle = '#D97706'; ctx.fillRect(pad.left + 110, 8, 20, 4);
+  ctx.fillStyle = '#333'; ctx.fillText('3台モデル', pad.left + 134, 16);
+}
+
+function renderInsight() {
+  const v2 = getVals(2), v3 = getVals(3);
+  const p2 = calcMonthlyProfit(2, v2.turns, v2.occ, v2.comm, v2.rent).profit;
+  const p3 = calcMonthlyProfit(3, v3.turns, v3.occ, v3.comm, v3.rent).profit;
+  const be2 = calcBE(2, v2.turns, v2.comm, v2.rent);
+  const be3 = calcBE(3, v3.turns, v3.comm, v3.rent);
+  const diff24 = (p3 - p2) * 24;
+
+  let msg = '';
+  if (p2 < 0 && p3 < 0) {
+    msg = `⚠️ 現在の稼働率設定では2台・3台ともに赤字です。稼働率を上げるか家賃を下げてシミュレーションしてみてください。`;
+  } else if (diff24 > 0) {
+    msg = `<strong>💡 2年間累計では3台モデルが${fmt(diff24)}多く稼ぎます。</strong>ただし3台モデルは損益分岐点稼働率が${be3}%と高く、開業初年度に${be3}%を維持できるかがカギです。<br><br>
+    <strong>まいこさんへの提案：</strong>2台で開業して実績を作り、1〜2年後に物件を移転して3台に拡大する「段階的拡大モデル」が最もリスクが低いと思います。損益分岐点が${be2}%と低い2台モデルなら、稼働率が低い立ち上げ期でも生き残りやすいです。`;
+  } else {
+    msg = `<strong>💡 現在の設定では2台モデルの方が2年間累計で${fmt(Math.abs(diff24))}多く稼ぎます。</strong>家賃の差が大きく、3台にしても増収分を家賃増加が上回っています。`;
+  }
+
+  document.getElementById('insight').innerHTML = msg;
+}
+
+function update() {
+  updateOutputs(2, 2);
+  updateOutputs(3, 3);
+  renderCompare();
+  renderChart();
+  renderInsight();
+}
+
+['rent2','occ2','turns2','comm2','rent3','occ3','turns3','comm3'].forEach(id => {
+  document.getElementById(id).addEventListener('input', update);
+});
+
+window.addEventListener('resize', renderChart);
+update();
+</script>
+</body>
+</html>
